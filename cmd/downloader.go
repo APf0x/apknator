@@ -1,87 +1,205 @@
 package cmd
 
 import (
+	"archive/zip"
+	"encoding/json"
 	"fmt"
+	"io"
+	"net/http"
 	"os"
-	"os/exec"
+	"path/filepath"
+	"strings"
 
 	"github.com/spf13/cobra"
 )
 
-var aap2_download_link string = "https://dl.google.com/dl/android/maven2/com/android/tools/build/aapt2/8.2.0-10154469/aapt2-8.2.0-10154469-linux.jar"
-var p8jar_download_link string = "https://dl.google.com/dl/android/maven2/com/android/tools/r8/8.2.33/r8-8.2.33.jar"
-var apksigner_jar_download_link string = "https://github.com/patrickfav/uber-apk-signer/releases/download/v1.3.0/uber-apk-signer-1.3.0.jar"
-
-func android_jar_download_link(version string) string {
-	return "https://github.com/Sable/android-platforms/raw/master/android-" + version + "/android.jar"
+type Tools struct {
+	Aapt2      [2]string `json:"aapt2"`
+	R8         [2]string `json:"r8"`
+	UberSigner [2]string `json:"uber_signer"`
+	Android    [2]string `json:"android"`
 }
+
+type ToolEntry struct {
+	Linux   Tools `json:"linux,omitempty"`
+	Windows Tools `json:"windows,omitempty"`
+}
+
+type Config struct {
+	Tools ToolEntry `json:"tools"`
+}
+
+var lt Tools
 
 var download = &cobra.Command{
 	Use:   "download",
 	Short: "Installs the necessary tools needed to compile the apk",
 	Run: func(cmd *cobra.Command, args []string) {
-		tool_downloader("36")
+		linkResolution()
+		tool_downloader()
 	},
+}
+
+func linkResolution() {
+	linklist := Config{}
+	err := json.Unmarshal(Manifest, &linklist)
+	if err != nil {
+		panic(err)
+	}
+	lt = linklist.Tools.Linux
+	lt.Android[0] = strings.ReplaceAll(lt.Android[0], "%v", ver)
 }
 
 func init() {
 	rootCmd.AddCommand(download)
 }
 
-func tool_downloader(version string) {
-	exec.Command("sh", "-c", "mkdir -p ~/android-sdk/bin ~/android-sdk/platforms/android-"+version).Run()
+func tool_downloader() {
+	if err := os.MkdirAll(home, 0o755); err != nil {
+		panic(err)
+	}
+	os.Mkdir(filepath.Join(home, strings.ReplaceAll("android-%v", "%v", ver)), 0o755)
+
 	aap2_downloader()
 	p8jar_downloader()
-	android_jar_downloader(version)
+	android_jar_downloader()
 	apksigner_jar_downloader()
 }
 
+/*
+dove si trova cosa:
+
+~/.cache/android-sdk  --- l'ho chiamato home, usa solo quello in caso lo cambio
+
+*/
+
 func aap2_downloader() {
-	cmd := exec.Command("sh", "-c", "wget "+aap2_download_link+" -O /tmp/aapt2.zip")
-	cmd.Stdout = os.Stdout
-	cmd.Stderr = os.Stderr
-	err := cmd.Run()
-	if err != nil {
-		fmt.Printf("aap2 download Failed step 1: %v\n", err)
-		return
+	if err := downloadFile("/tmp/aapt2.zip", lt.Aapt2[0]); err != nil {
+		fmt.Println("--- Aapt2 failed to download check panic ---")
+		panic(err)
 	}
-	exec.Command("sh", "-c", "unzip /tmp/aapt2.zip aapt2 -d ~/android-sdk/bin/").Run()
-	exec.Command("sh", "-c", "chmod +x ~/android-sdk/bin/aapt2").Run()
-	exec.Command("sh", "-c", "rm /tmp/aapt2.zip").Run()
+	Unzip("/tmp/aapt2.zip", home)
+	os.Chmod(filepath.Join(home, "aapt2"), 0o755)
+	os.Remove("/tmp/aapt2.zip")
 
 }
 
 func p8jar_downloader() {
-	cmd := exec.Command("sh", "-c", "wget "+p8jar_download_link+" -O ~/android-sdk/bin/r8.jar")
-	cmd.Stdout = os.Stdout
-	cmd.Stderr = os.Stderr
-	err := cmd.Run()
-	if err != nil {
-		fmt.Printf("r8 download Failed: %v\n", err)
-		return
+	if err := downloadFile(filepath.Join(home, lt.R8[1]), lt.R8[0]); err != nil {
+		fmt.Println("--- R8 failed to download check panic ---")
+		panic(err)
 	}
 }
 
-func android_jar_downloader(version string) {
-	cmd := exec.Command("sh", "-c", "wget "+android_jar_download_link(version)+" -O ~/android-sdk/platforms/android-"+version+"/android.jar")
-	cmd.Stdout = os.Stdout
-	cmd.Stderr = os.Stderr
-	err := cmd.Run()
-	if err != nil {
-		fmt.Printf("android.jar download Failed: %v\n", err)
-		return
+func android_jar_downloader() {
+	if err := downloadFile(filepath.Join(home, strings.ReplaceAll("android-%v", "%v", ver), lt.Android[1]), lt.Android[0]); err != nil {
+		fmt.Println("--- android apiss failed to download check panic ---")
+		panic(err)
 	}
 }
 
 func apksigner_jar_downloader() {
-	cmd := exec.Command("sh", "-c", "wget "+apksigner_jar_download_link+" -O ~/android-sdk/bin/uber-apk-signer.jar")
-	cmd.Stdout = os.Stdout
-	cmd.Stderr = os.Stderr
-	err := cmd.Run()
-	if err != nil {
-		fmt.Printf("apksigner error: %v\n", err)
-		return
+	if err := downloadFile(filepath.Join(home, lt.UberSigner[1]), lt.UberSigner[0]); err != nil {
+		fmt.Println("--- UberSigner failed to download check panic ---")
+		panic(err)
 	}
-	fmt.Print("success")
-
 }
+
+func downloadFile(filepath string, url string) (err error) {
+	fmt.Println("downloading: " + url + " in " + filepath)
+	out, err := os.Create(filepath)
+	if err != nil {
+		return err
+	}
+	defer out.Close()
+
+	resp, err := http.Get(url)
+	if err != nil {
+		return err
+	}
+	defer resp.Body.Close()
+
+	_, err = io.Copy(out, resp.Body)
+	if err != nil {
+		return err
+	}
+	return nil
+}
+
+// Source - https://stackoverflow.com/a/24792688
+// Posted by Astockwell, modified by community. See post 'Timeline' for change history
+// Retrieved 2026-12-03, License - CC BY-SA 4.0
+
+func Unzip(src, dest string) error {
+	r, err := zip.OpenReader(src)
+	if err != nil {
+		return err
+	}
+	defer func() {
+		if err := r.Close(); err != nil {
+			panic(err)
+		}
+	}()
+
+	os.MkdirAll(dest, 0755)
+
+	extractAndWriteFile := func(f *zip.File) error {
+		rc, err := f.Open()
+		if err != nil {
+			return err
+		}
+		defer func() {
+			if err := rc.Close(); err != nil {
+				panic(err)
+			}
+		}()
+
+		path := filepath.Join(dest, f.Name)
+
+		if !strings.HasPrefix(path, filepath.Clean(dest)+string(os.PathSeparator)) {
+			return fmt.Errorf("illegal file path: %s", path)
+		}
+
+		if f.FileInfo().IsDir() {
+			os.MkdirAll(path, f.Mode())
+		} else {
+			os.MkdirAll(filepath.Dir(path), f.Mode())
+			f, err := os.OpenFile(path, os.O_WRONLY|os.O_CREATE|os.O_TRUNC, f.Mode())
+			if err != nil {
+				return err
+			}
+			defer func() {
+				if err := f.Close(); err != nil {
+					panic(err)
+				}
+			}()
+
+			_, err = io.Copy(f, rc)
+			if err != nil {
+				return err
+			}
+		}
+		return nil
+	}
+
+	for _, f := range r.File {
+		err := extractAndWriteFile(f)
+		if err != nil {
+			return err
+		}
+	}
+
+	return nil
+}
+
+/*
+TODO:
+
+troppi usi panic, cambia su err pero sta attento
+
+nomi hard coded ora sono ok ma diventeranno un pericolo | done
+
+aggiungi per windows
+
+
+*/

@@ -11,6 +11,8 @@ import (
 //go:embed template/*
 var templateFS embed.FS
 
+//var manifestData []byte
+
 var template = &cobra.Command{
 	Use:   "template",
 	Short: "Builds a simple template for a simple helloworld Activity",

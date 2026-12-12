@@ -1,0 +1,16 @@
+{
+    "name":"apknator",
+    "version": 1.1,
+    
+    "tools": {
+        "linux": {
+              "aapt2": ["https://dl.google.com/dl/android/maven2/com/android/tools/build/aapt2/8.2.0-10154469/aapt2-8.2.0-10154469-linux.jar", "aapt2"],
+              "r8": ["https://dl.google.com/dl/android/maven2/com/android/tools/r8/8.2.33/r8-8.2.33.jar", "r8.jar"],
+              "uber_signer": ["https://github.com/patrickfav/uber-apk-signer/releases/download/v1.3.0/uber-apk-signer-1.3.0.jar", "uber-apk-signer-1.3.0.jar"],
+              "android": ["https://github.com/Sable/android-platforms/raw/master/android-%v/android.jar", "android.jar"]
+            },
+        "windows": {    
+
+            }
+    }
+}

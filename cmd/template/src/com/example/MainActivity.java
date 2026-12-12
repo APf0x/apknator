@@ -2,6 +2,7 @@ package com.example.helloworld;
 
 import android.app.Activity;
 import android.os.Bundle;
+import com.example.helloworld.R;
 
 public class MainActivity extends Activity {
     @Override
