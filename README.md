@@ -1,43 +1,45 @@
-# I have moved to codeberg this project is here only because self update cannot handle the codeberg release functionality yet.
+# APKnator
+
+## Usage
+
+to initialize the cli you first to move it in any directory that is in $PATH i use `/usr/local/bin/ap`
+
+so just run `sudo mv [name of the exe] /usr/local/bin/ap` and `chmod +x /usr/local/bin/ap`
+
+now you download all the needed dependencies with `ap download`, they will be stored in ~/.cache/android-apk in case you want to delete them later on
+
+- if you know how android development works then you dont really need this step, but it is recommended because of the current limits of the builder
+
+go anywhere and type `ap template` it will create a folder named my-app you can either open it`cd my-app` or just run `ap build` its the same right now if you build twice in different places it is going to create a little bit of a mess, so it is reccomended to `cd` in the folder
+
+the template is just the test to see whether everything is working as intended
+
+for the last step you need to turn developer mode on on your device, to do that go to your most trusty ai and ask him "how do i turn on developer mode on [your phone model]", lastly allow usb debugging, or app downloading depending on your device and type in the console `adb get-state` if you dont have adb go get it, tho it usually comes preinstalled
+
+lastly just type in your working directory `adb install dist/unsigned_base-aligned-debugSigned.apk` and it should aks you for an authorization, just say yes, and you shoul have a helloworld program on your phone
+
+## tldr?
+
+### Installation
+
+```
+sudo mv ap /usr/local/bin/ap
+sudo chmod +x /usr/local/bin/ap
+ap download
+```
+
+### First Project
+```
+ap template
+cd my-app
+ap build
+adb install dist/unsigned_base-aligned-debugSigned.apk
+```
+
+# why
 
 > "Don't be evil" — Google
 
-Google's motto was originally "Don't be evil," but in 2018 they decided to remove it. Before doing so, they had expanded it to: "And remember... don't be evil, and if you see something that you think isn't right – speak up!" The irony of this is deeply felt, for even if one is not truly evil, one may nevertheless be perceived as such.
+Google's motto was originally "Don't be evil," but in 2018 they decided to remove it. Before doing so, they had expanded it to: "And remember... don't be evil, and if you see something that you think isn't right – speak up!" The irony of this is deeply felt.
 
-For years, Android developers have had to put up with Google's invasive telemetry and absurd user agreements that essentially require selling your soul just to use their Android developer IDE. Today that ends with **apknator**, I called it that because it sounds cool. The tool's main purpose is to compile and build `.apk` files and sign them. This is version 1, so I haven't added a distribution flag signer; it was too much work for a prototype.
-
-
-
-
-# How to use
-
-the basic loop is very simple, you need to run 6 commands to run your first application on an android phone assuming you have installed the discribution.
-
-fist step is renaming the `ap_linux_amd64` to `ap`
-
-next you run the following commands blindly and trust me.
-
-first you make ap a cli command
-
-`sudo mv ap /usr/local/bin/`
-
-here we download the needed dependencies in ~/android-apk
-
-`ap download`
-
-we initializ the template and get into it
-
-`ap template`
-
-`cd my-app`
-
-we compile the java code and it spits out an apk
-
-`ap build`
-
-for this step you need an android phone and you need it to be connected to your pc with developer mode turned on, and allow usb app downloadig
-
-`adb install dist/unsigned_base-aligned-debugSigned.apk`
-
-
-
+For years, Android developers have had to put up with Google's invasive telemetry and absurd user agreements that essentially require selling your soul just to use their Android developer IDE. Today that ends with **apknator**, I called it that because it sounds cool. The tool's main purpose is to compile and build `.apk` files and sign them.
